@@ -1,3 +1,4 @@
+from inference_lab.cache import KV_Cache
 import torch
 from torch import nn
 from src.model.attention import MultiHeadAttention
@@ -19,7 +20,7 @@ class TransformerBlock(nn.Module):
         )
         self.mlp = MLP(d_model=d_model)
 
-    def forward(self, x: torch.Tensor, block_no: int) -> torch.Tensor:
-        x = x + self.multiHeadAttention(self.layerNorm1(x), block_no)
+    def forward(self, x: torch.Tensor, block_no: int, cache: KV_Cache) -> torch.Tensor:
+        x = x + self.multiHeadAttention(self.layerNorm1(x), block_no, cache)
         x = x + self.mlp(self.layerNorm2(x))
         return x

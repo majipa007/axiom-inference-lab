@@ -1,3 +1,5 @@
+from pygments.unistring import val
+from inference_lab.cache import KV_Cache
 import torch
 from torch import nn
 
@@ -24,7 +26,9 @@ class SingleHeadAttention(nn.Module):
             # persistent=False # this is so that the model doesn't add causal mask as trainable param count
         )
 
-    def forward(self, x: torch.Tensor, block_no: int, head_no: int) -> torch.Tensor:
+    def forward(
+        self, x: torch.Tensor, block_no: int, head_no: int, cache: KV_Cache
+    ) -> torch.Tensor:
         # x = [B, T, C]
         _, sequence_length, _ = x.shape
         causal_mask: torch.Tensor = self.get_buffer("causal_mask")
@@ -40,9 +44,15 @@ class SingleHeadAttention(nn.Module):
         key = self.key(x)
         value = self.value(x)
 
+        cache.update(key, value, block_no, head_no)
+        key, value = cache.get(block_no, head_no)
+
         # [B T H] @ [B H T] ->  [B T T]
         # scores = Query@Key(Transpose)
-        scores = query @ key.transpose(-2, -1)
+        if key is not None and value is not None:
+            scores = query @ key.transpose(-2, -1)
+        else:
+            raise ValueError
 
         # scaling the score with root of the head size
         scaled_scores = scores / (self.head_size**0.5)
@@ -96,10 +106,10 @@ class MultiHeadAttention(nn.Module):
             in_features=d_model, out_features=d_model, bias=False
         )
 
-    def forward(self, x: torch.Tensor, block_no: int) -> torch.Tensor:
+    def forward(self, x: torch.Tensor, block_no: int, cache: KV_Cache) -> torch.Tensor:
         results = []
         for head_no, head in enumerate(self.heads):
-            result = head(x, block_no, head_no)
+            result = head(x, block_no, head_no, cache)
             results.append(result)
         concatinated_result = torch.cat(results, dim=-1)
         output = self.output_projection(concatinated_result)

@@ -5,8 +5,8 @@ from torch import Tensor
 class KV_Cache:
     def __init__(
         self,
-        H: int,
         block: int,
+        H: int,
     ) -> None:
         self.cache: list[list[tuple[Tensor | None, Tensor | None]]] = [
             [(None, None) for _ in range(H)] for _ in range(block)

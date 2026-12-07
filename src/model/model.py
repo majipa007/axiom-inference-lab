@@ -1,3 +1,4 @@
+from inference_lab.cache import KV_Cache
 import torch
 from torch import nn
 from src.model.block import TransformerBlock
@@ -35,7 +36,7 @@ class Axiom(nn.Module):
         )
         self.final_norm = nn.LayerNorm(d_model)
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
+    def forward(self, x: torch.Tensor, cache: KV_Cache) -> torch.Tensor:
         token_embeddings = self.token_embedding(x)
         positions = torch.arange(
             x.shape[1], device=x.device
@@ -43,7 +44,7 @@ class Axiom(nn.Module):
         position_embedding = self.position_embedding(positions)
         x = token_embeddings + position_embedding
         for block_no, block in enumerate(self.blocks):
-            x = block(x, block_no)
+            x = block(x, block_no, cache)
         x = self.final_norm(x)
         x = self.lm_head(x)
         return x
