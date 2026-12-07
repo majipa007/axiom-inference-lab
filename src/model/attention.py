@@ -33,9 +33,6 @@ class SingleHeadAttention(nn.Module):
         _, sequence_length, _ = x.shape
         causal_mask: torch.Tensor = self.get_buffer("causal_mask")
 
-        if sequence_length > self.context_length:
-            raise ValueError(f"sequence_length exeeds: {sequence_length}")
-
         # [B, T, C] gets converted to [B, T, head_size]
         # query = x.WQT
         # x : [B T C] | WQT: [C H]

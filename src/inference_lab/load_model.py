@@ -54,7 +54,7 @@ class Load_Model:
         self.model.to(device=self.device)
         self.model.eval()
 
-    def get_model(self):
+    def get_model(self) -> Axiom:
         self.load_model_from_code()
         return self.model
 

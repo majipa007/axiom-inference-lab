@@ -44,6 +44,12 @@ class Axiom(nn.Module):
             _, past_length, _ = V.size()
         else:
             past_length = 0
+        total_length = past_length + x.shape[1]
+        if total_length > self.context_length:
+            raise ValueError(
+                f"Sequence length {total_length} exceeds "
+                f"context length {self.context_length}"
+            )
         positions = torch.arange(
             past_length, past_length + x.shape[1], device=x.device
         )  # tokens in the current input, they might or might not be max tokens
