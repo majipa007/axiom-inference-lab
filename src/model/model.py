@@ -1,3 +1,4 @@
+from multiprocessing.sharedctypes import Value
 from inference_lab.cache import KV_Cache
 import torch
 from torch import nn
@@ -38,8 +39,13 @@ class Axiom(nn.Module):
 
     def forward(self, x: torch.Tensor, cache: KV_Cache) -> torch.Tensor:
         token_embeddings = self.token_embedding(x)
+        _, V = cache.get(0, 0)
+        if V is not None:
+            _, past_length, _ = V.size()
+        else:
+            past_length = 0
         positions = torch.arange(
-            x.shape[1], device=x.device
+            past_length, past_length + x.shape[1], device=x.device
         )  # tokens in the current input, they might or might not be max tokens
         position_embedding = self.position_embedding(positions)
         x = token_embeddings + position_embedding

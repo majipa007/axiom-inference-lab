@@ -57,16 +57,23 @@ class SingleHeadAttention(nn.Module):
         # scaling the score with root of the head size
         scaled_scores = scores / (self.head_size**0.5)
 
-        ## [T, T]
-        mask = causal_mask[
-            :sequence_length,
-            :sequence_length,
-        ]
+        if sequence_length > 1:
+            # This is for Prefill when we need causal mask to prevent model from having a look at the future tokens
 
-        # future tokens are -inifity so that softmax returns 0
-        masked_scores = scaled_scores.masked_fill(~mask, float("-inf"))
+            ## [T, T]
+            mask = causal_mask[
+                :sequence_length,
+                :sequence_length,
+            ]
 
-        attention_weights = torch.softmax(masked_scores, dim=-1)
+            # future tokens are -inifity so that softmax returns 0
+            masked_scores = scaled_scores.masked_fill(~mask, float("-inf"))
+
+            attention_weights = torch.softmax(masked_scores, dim=-1)
+
+        else:
+            # this is when a single token comes in for decoding, there are no future tokens attached, so we don't need causal mask
+            attention_weights = torch.softmax(scaled_scores, dim=-1)
 
         output = attention_weights @ value
 
