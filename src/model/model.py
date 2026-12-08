@@ -1,6 +1,9 @@
+from multiprocessing.sharedctypes import Value
+from inference_lab.cache import KV_Cache
 import torch
 from torch import nn
 from src.model.block import TransformerBlock
+
 
 class Axiom(nn.Module):
     def __init__(
@@ -9,7 +12,7 @@ class Axiom(nn.Module):
         context_length: int,  # T in BTC this is the time dimension
         d_model: int,  # C, how many dimensions each token will have
         n_heads: int,  # No of attention heads
-        n_blocks: int, # No of TransformerBlocks
+        n_blocks: int,  # No of TransformerBlocks
     ) -> None:
         super().__init__()
 
@@ -32,16 +35,28 @@ class Axiom(nn.Module):
             )
             for _ in range(n_blocks)
         )
-        self.final_norm = nn.LayerNorm(d_model) 
+        self.final_norm = nn.LayerNorm(d_model)
 
-    def forward(self, x:torch.Tensor)->torch.Tensor:
+    def forward(self, x: torch.Tensor, cache: KV_Cache) -> torch.Tensor:
         token_embeddings = self.token_embedding(x)
-        positions = torch.arange(x.shape[1], device=x.device) # tokens in the current input, they might or might not be max tokens
+        _, V = cache.get(0, 0)
+        if V is not None:
+            _, past_length, _ = V.size()
+        else:
+            past_length = 0
+        total_length = past_length + x.shape[1]
+        if total_length > self.context_length:
+            raise ValueError(
+                f"Sequence length {total_length} exceeds "
+                f"context length {self.context_length}"
+            )
+        positions = torch.arange(
+            past_length, past_length + x.shape[1], device=x.device
+        )  # tokens in the current input, they might or might not be max tokens
         position_embedding = self.position_embedding(positions)
-        x = token_embeddings+position_embedding
-        for block in self.blocks:
-            x = block(x)
+        x = token_embeddings + position_embedding
+        for block_no, block in enumerate(self.blocks):
+            x = block(x, block_no, cache)
         x = self.final_norm(x)
         x = self.lm_head(x)
         return x
-        
