@@ -1,21 +1,26 @@
 import json
 
 import torch
-from config.config import Config
 from huggingface_hub import snapshot_download
 from safetensors import safe_open
 from safetensors.torch import load_file
+
+from config.config import Config
 from src.model.model import Axiom
-from src.inference_lab.cache import KV_Cache
 
 
 class Load_Model:
-    def __init__(self, cache: KV_Cache) -> None:
+    def __init__(self) -> None:
         self.cnf = Config()
-        with open(".local/model/config.json") as f:
-            data = json.load(f)
-        self.device = "cuda"
-        self.cache = cache
+        try:
+            with open(".local/model/config.json") as f:
+                data = json.load(f)
+        except FileNotFoundError:
+            self.download_model()
+            with open(".local/model/config.json") as f:
+                data = json.load(f)
+
+        self.device = self.cnf.device
         self.model = Axiom(
             vocab_size=data["vocab_size"],
             context_length=data["context_length"],
@@ -58,10 +63,10 @@ class Load_Model:
         self.load_model_from_code()
         return self.model
 
-    def forward_pass(self):
+    def forward_pass(self, cache):
         self.load_model_from_code()
         x = torch.tensor([[1, 2, 3]], device=self.device)
         with torch.inference_mode():
-            logits = self.model(x, self.cache)
+            logits = self.model(x, cache)
         print("input:", x.shape)
         print("output:", logits.shape)
