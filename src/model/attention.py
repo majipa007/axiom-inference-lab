@@ -22,7 +22,9 @@ class SingleHeadAttention(nn.Module):
         self.register_buffer(
             "causal_mask",
             torch.tril(torch.ones(context_length, context_length, dtype=torch.bool)),
-            # persistent=False # this is so that the model doesn't add causal mask as trainable param count
+            persistent=False,  # this is so that the model doesn't add causal mask as trainable param count
+            # but this is to be set false when running inference ( not training ) because you don't need
+            # A causal mask is not a learned parameter. It's a deterministic tensor that we generate during model initialization.
         )
 
     def forward(

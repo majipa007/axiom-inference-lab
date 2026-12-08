@@ -1,15 +1,18 @@
-from inference_lab.cache import KV_Cache
-from model.model import Axiom
 import time
 
 import torch
 from torch import Tensor
+
+from config.config import Config
+from inference_lab.cache import KV_Cache
+from model.model import Axiom
 
 
 class Generator:
     def __init__(self, model: Axiom, context_length: int) -> None:
         self.model = model
         self.context_length = context_length
+        self.cnf = Config()
 
     def generate(self, x: Tensor, max_new_tokens: int, eos_token_id: int):
         self.model.eval()
@@ -49,8 +52,16 @@ class Generator:
                     next_token = torch.argmax(last_logits, dim=-1, keepdim=True)
                     x = torch.cat((x, next_token), dim=1)
             cache.reset()
-        torch.cuda.synchronize()
-        torch.cuda.reset_peak_memory_stats()
+        if self.cnf.device == "cuda":
+            torch.cuda.synchronize()
+            torch.cuda.reset_peak_memory_stats()
+        elif self.cnf.device == "xpu":
+            torch.xpu.synchronize()
+            torch.xpu.reset_peak_memory_stats()
+        else:
+            raise ValueError(
+                f"Device not supported for benchmark - device: {self.cnf.device}"
+            )
 
         start_time = time.perf_counter()
         x = inp_x
@@ -69,7 +80,12 @@ class Generator:
                 x = torch.cat((x, next_token), dim=1)
                 # if eos_token_id is not None and torch.all(next_token==eos_token_id):
                 #     break
-        torch.cuda.synchronize()
+        if self.cnf.device == "cuda":
+            torch.cuda.synchronize()
+        elif self.cnf.device == "xpu":
+            torch.xpu.synchronize()
+        else:
+            raise ValueError("Device not supported for benchmark{self.cnf.device}")
         elapsed = time.perf_counter() - start_time
         print("elapsed time:", elapsed)
         return x

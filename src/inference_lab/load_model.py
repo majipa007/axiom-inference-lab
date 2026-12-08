@@ -54,7 +54,7 @@ class Load_Model:
         print(total)
 
     def load_model_from_code(self):
-        state_dict = load_file(self.cnf.model_path, device=self.device)
+        state_dict = load_file(self.cnf.model_path, device="cpu")
         self.model.load_state_dict(state_dict, strict=True)
         self.model.to(device=self.device)
         self.model.eval()
