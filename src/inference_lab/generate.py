@@ -37,6 +37,7 @@ class Generator:
         self.model.eval()
         # warming up my cuda cores
         for _ in range(5):  # 5 warmup runs
+            start_time = time.perf_counter()
             cache = KV_Cache(4, 4)
             x = inp_x
             start = True
@@ -52,6 +53,13 @@ class Generator:
                     next_token = torch.argmax(last_logits, dim=-1, keepdim=True)
                     x = torch.cat((x, next_token), dim=1)
             cache.reset()
+            generated_tokens = x.shape[1] - inp_x.shape[1]
+            elapsed = time.perf_counter() - start_time
+            tps = generated_tokens / elapsed
+            print(f"Elapsed time: {elapsed:.4f}s")
+            print(f"Generated tokens: {generated_tokens}")
+            print(f"TPS: {tps:.2f}")
+
         if self.cnf.device == "cuda":
             torch.cuda.synchronize()
             torch.cuda.reset_peak_memory_stats()
@@ -80,14 +88,18 @@ class Generator:
                 x = torch.cat((x, next_token), dim=1)
                 # if eos_token_id is not None and torch.all(next_token==eos_token_id):
                 #     break
+            generated_tokens = x.shape[1] - inp_x.shape[1]
+            elapsed = time.perf_counter() - start_time
+            tps = generated_tokens / elapsed
+            print(f"Elapsed time: {elapsed:.4f}s")
+            print(f"Generated tokens: {generated_tokens}")
+            print(f"TPS: {tps:.2f}")
         if self.cnf.device == "cuda":
             torch.cuda.synchronize()
         elif self.cnf.device == "xpu":
             torch.xpu.synchronize()
         else:
             raise ValueError("Device not supported for benchmark{self.cnf.device}")
-        elapsed = time.perf_counter() - start_time
-        print("elapsed time:", elapsed)
         return x
 
 
